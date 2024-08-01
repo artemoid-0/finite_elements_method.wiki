@@ -170,7 +170,7 @@ node_coords, elements = create_rectangular_mesh(0, 1, 0, 1, 5, 5)
  [17 23 22]
  [18 19 24]
  [18 24 23]]
-
+```
 
 Для лучшего понимания применим визуализацию с использованием `matplotlib` (детальней про функции для визуализации смотри ниже):
 ![image](https://github.com/user-attachments/assets/60f7aa58-5dbb-4f4d-ad73-bcc247424a68)
