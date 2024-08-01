@@ -178,3 +178,51 @@ _Узлы_
 
 ![image](https://github.com/user-attachments/assets/066f1aa7-6098-4936-aae1-1a4e2fef451e)
 _Элементы_
+
+### Случайная треугольная сетка (Random Triangular Mesh)
+Случайная треугольная сетка полезна для задач, требующих статистического распределения точек или моделирования неровных областей. Она также помогает проверить устойчивость численных методов к различным распределениям точек.
+Функция, выполняющая создание случайной сетки треугольных элементов в прямоугольной области **`(src/fem/mesh/create_rectangular_mesh)`**:
+```python
+def create_random_rectangular_mesh(x_min, x_max, y_min, y_max, num_points, seed=None):
+    """
+    Creates a triangle mesh using Delaunay triangulation in a rectangular region.
+
+    Parameters:
+    x_min (float): Minimum value along the x-axis.
+    x_max (float): Maximum value along the x-axis.
+    y_min (float): Minimum value along the y-axis.
+    y_max (float): Maximum value along the y-axis.
+    num_points (int): Number of random points in the region.
+    seed (int, optional): Seed for the random number generator. Defaults to None.
+
+    Returns:
+    tuple: Mesh nodes and elements.
+    """
+    if seed is not None:
+        np.random.seed(seed)
+
+    points = np.random.rand(num_points, 2)
+    points[:, 0] = points[:, 0] * (x_max - x_min) + x_min
+    points[:, 1] = points[:, 1] * (y_max - y_min) + y_min
+
+    # Creating Delaunay triangulation
+    tri = scipy.spatial.Delaunay(points)
+
+    # Mesh nodes are the coordinates of the points
+    nodes = points
+
+    # Mesh elements are the indices of the points that form the triangles
+    elements = tri.simplices
+
+    return nodes, elements
+```
+
+В этой функции генерируются точки в диапазоне [0, 1], после чего масштабируются, чтобы они лежали в области [x_min, x_max] x [y_min, y_max]. Далее используется `scipy.spatial.Delaunay` для создания триангуляции из сгенерированных точек. Delaunay триангуляция — это метод разбиения множества точек на треугольники таким образом, чтобы никакая точка не находилась внутри окружности, описанной вокруг какого-либо треугольника. Результатом является объект `Delaunay`, который содержит информацию о триангуляции. Узлы сетки — это координаты сгенерированных точек, а элементы сетки — это индексы точек, формирующие треугольники. `tri.simplices` возвращает массив индексов, где каждый треугольник представлен тремя индексами узлов. Возвращаемые узлы и элементы имеют вид, аналогичный таковым возвращаемым значениям у предыдущей функции. Пример визуализации созданной таким образом сетки:
+
+![image](https://github.com/user-attachments/assets/31d62edb-d66c-4683-8f32-237c9ac37bc9)
+_Узлы_
+
+![image](https://github.com/user-attachments/assets/28b0a85b-cdc1-4f13-a217-5aef557f6231)
+_Элементы_
+
+### Случайная треугольная сетка (create_random_polygonal_mesh)
