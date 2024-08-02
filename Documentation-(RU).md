@@ -65,13 +65,13 @@
 # Поэтапная реализация метода конечных элементов
 ## Дискретизация области (разбиение на элементы)
 Для этой задачи были написаны несколько функций для различных целей и задач в численных методах.
-### Прямоугольная сетка (Rectangular Mesh)
-Прямоугольная сетка проста в реализации и подходит для областей с регулярными прямоугольными границами. Она удобна для начальных оценок и быстрого предварительного моделирования, обеспечивая легкость в обработке данных.
-Функция, выполняющая создание сетки из прямоугольных элементов **`(src/fem/mesh/create_rectangular_mesh)`**:
+### Регулярная треугольная сетка в прямоугольной области
+Треугольная сетка (с использованием прямоугольников, разделенных по диагонали) проста в реализации и подходит для областей с регулярными прямоугольными границами. Она удобна для начальных оценок и быстрого предварительного моделирования, обеспечивая легкость в обработке данных.
+Функция, выполняющая создание сетки из регулярных треугольных элементов **`(src/fem/mesh/create_regular_triangular_mesh_in_rectangle)`**:
 ```python
-def create_rectangular_mesh(x_min, x_max, y_min, y_max, nx, ny):
+def create_regular_triangular_mesh_in_rectangle(x_min, x_max, y_min, y_max, nx, ny):
     """
-    Creates a rectangular mesh.
+    Creates a regular triangular mesh in rectangular area.
 
     Parameters:
     x_min (float): Minimum value along the x-axis.
@@ -80,7 +80,7 @@ def create_rectangular_mesh(x_min, x_max, y_min, y_max, nx, ny):
     y_max (float): Maximum value along the y-axis.
     nx (int): Number of nodes along the x-axis.
     ny (int): Number of nodes along the y-axis.
-    
+
     Returns:
     tuple: Grid nodes and elements.
     """
@@ -109,7 +109,7 @@ def create_rectangular_mesh(x_min, x_max, y_min, y_max, nx, ny):
 
 Функция возвращает координаты узлов и собранные из них элементы в виде двух массивов `numpy.ndarray`. В целом, они пригодны для выведения в консоль и для демонстрационного вызова:
 ```python
-node_coords, elements = create_rectangular_mesh(0, 1, 0, 1, 5, 5)
+node_coords, elements = create_regular_triangular_mesh_in_rectangle(0, 1, 0, 1, 5, 5)
 ```
 будут иметь вид:
 ```Markdown
@@ -179,13 +179,13 @@ _Узлы_
 ![image](https://github.com/user-attachments/assets/066f1aa7-6098-4936-aae1-1a4e2fef451e)
 _Элементы_
 
-### Случайная треугольная сетка (Random Triangular Mesh)
+### Случайная треугольная сетка
 Случайная треугольная сетка полезна для задач, требующих статистического распределения точек или моделирования неровных областей. Она также помогает проверить устойчивость численных методов к различным распределениям точек.
-Функция, выполняющая создание случайной сетки треугольных элементов в прямоугольной области **`(src/fem/mesh/create_rectangular_mesh)`**:
+Функция, выполняющая создание случайной сетки треугольных элементов в прямоугольной области **`(src/fem/mesh/create_random_triangular_mesh_in_rectangle)`**:
 ```python
-def create_random_rectangular_mesh(x_min, x_max, y_min, y_max, num_points, seed=None):
+def create_random_triangular_mesh_in_rectangle(x_min, x_max, y_min, y_max, num_points, seed=None):
     """
-    Creates a triangle mesh using Delaunay triangulation in a rectangular region.
+    Creates a triangular mesh using Delaunay triangulation in a rectangular area.
 
     Parameters:
     x_min (float): Minimum value along the x-axis.
@@ -225,4 +225,149 @@ _Узлы_
 ![image](https://github.com/user-attachments/assets/28b0a85b-cdc1-4f13-a217-5aef557f6231)
 _Элементы_
 
-### Случайная треугольная сетка (create_random_polygonal_mesh)
+### Случайная треугольная сетка в полигональной области
+Не всегда область, которую необходимо разбить на конечные элементы, представляет собой прямоугольник. Поэтому была написана функция более широкого применения, которая может разбивать на треугольные элементы области, отличные от прямоугольных - для определения границ разбиваемой области в функцию передается список координат точек-вершин полигона. Функция, выполняющая создание случайной сетки треугольных элементов в полигональной области **`(src/fem/mesh/create_random_triangular_mesh_in_polygon)`**:
+```python
+def create_random_triangular_mesh_in_polygon(vertices, num_points):
+    """
+    Creates a triangular mesh using Delaunay triangulation in the area bounded by a given polygon
+
+    Parameters:
+    vertices (list of tuple of float): The coordinates of the polygon's vertices.
+    num_points (int): The number of random points inside the polygon.
+
+    Returns:
+    tuple: The mesh nodes and elements.
+    """
+    # Create a polygon based on vertices
+    poly = np.array(vertices)
+    poly_path = scipy.spatial.Delaunay(poly)
+
+    # Generate random points inside a given polygon
+    points = []
+    while len(points) < num_points:
+        random_point = np.random.rand(1, 2)
+        random_point[:, 0] = random_point[:, 0] * (poly[:, 0].max() - poly[:, 0].min()) + poly[:, 0].min()
+        random_point[:, 1] = random_point[:, 1] * (poly[:, 1].max() - poly[:, 1].min()) + poly[:, 1].min()
+        if poly_path.find_simplex(random_point) >= 0:
+            points.append(random_point[0])
+
+    points = np.array(points)
+
+    # Add polygon vertices to points
+    points = np.vstack([points, poly])
+
+    # Perform triangulation
+    tri = scipy.spatial.Delaunay(points)
+    nodes = points
+    elements = tri.simplices
+
+    return nodes, elements
+```
+
+Вызов функции может выглядеть следующим образом:
+```python
+    # Coordinates of the vertices of a pentagon (non-standard shape)
+    vertices = [(0, 0), (2, 1), (1, 3), (0.5, 2), (1, 1)]
+
+    # Number of random points inside the polygon
+    num_points = 30
+
+    # Call the function to create the mesh
+    nodes, elements = create_random_triangular_mesh_in_polygon(vertices, num_points)
+
+    plot_mesh(nodes, elements)
+    plot_elements(nodes, elements)
+```
+
+Результаты визуализации:
+
+![image](https://github.com/user-attachments/assets/6504a27c-2557-466f-9bb4-296a12d641fc)
+_Узлы_
+
+![image](https://github.com/user-attachments/assets/04d1c9d2-ea2b-4fd3-984e-ce45bb509265)
+_Элементы_
+
+### Адаптивная треугольная сетка в полигональной области
+Проблема случайных сеток в том, что разбивание на элементы происходит неравномерно, и в результате рандомизации одни элементы создаются большими, а другие (в тех местах, где сгенерировалось больше точек) - маленькими. Один из вариантов для более равномерного распределения точек в области - выполнение адаптивного разбивания, при котором часть точек генерируется случайно, а остальные генерируются в местах, где их не хватает (выполняется локальное уточнение сетки). Это позволяет эффективно решать задачи с высоким требованием к детализации. Для этой задачи была создана функция **`(src/fem/mesh/create_adaptive_triangular_mesh_in_polygon)`**:
+```python
+def create_adaptive_triangular_mesh_in_polygon(polygon_vertices, initial_num_points, refinement_criteria):
+    """
+    Creates an adaptive triangular mesh from a given polygon using Delaunay triangulation and a refinement criterion.
+
+    Parameters:
+    polygon_vertices (np.ndarray): Polygon vertex coordinates (Mx2).
+    initial_num_points (int): Initial number of random points in the region.
+    refinement_criteria (callable): Function to determine whether an element needs to be refined.
+
+    Returns:
+    tuple: Grid nodes and elements.
+    """
+    # Generate initial random points inside the polygon
+    points = np.random.rand(initial_num_points, 2)
+    min_x, min_y = polygon_vertices.min(axis=0)
+    max_x, max_y = polygon_vertices.max(axis=0)
+    points[:, 0] = points[:, 0] * (max_x - min_x) + min_x
+    points[:, 1] = points[:, 1] * (max_y - min_y) + min_y
+
+    # We leave only those points that are inside the polygon
+    path = Path(polygon_vertices)
+    points = points[path.contains_points(points)]
+
+    # Adding polygon vertices to points
+    points = np.vstack((points, polygon_vertices))
+
+    # Performing Delaunay triangulation
+    tri = scipy.spatial.Delaunay(points)
+
+    def refine(points, simplices):
+        new_points = []
+        for simplex in simplices:
+            vertices = points[simplex]
+            centroid = vertices.mean(axis=0)
+            if refinement_criteria(vertices):
+                new_points.append(centroid)
+        if new_points:
+            points = np.vstack([points, new_points])
+            tri = scipy.spatial.Delaunay(points)
+            return points, tri.simplices
+        else:
+            return points, simplices
+
+    points, elements = refine(points, tri.simplices)
+    while len(points) < initial_num_points * 2:
+        points, elements = refine(points, elements)
+
+    return points, elements
+
+def refinement_criteria(vertices):
+    """
+    Takes the coordinates of the vertices of an element and returns True if the element needs to be refined
+    This criterion is based on the length of the side of the element
+    """
+    max_edge_length = 0.2
+    for i in range(len(vertices)):
+        for j in range(i+1, len(vertices)):
+            edge_length = np.linalg.norm(vertices[i] - vertices[j])
+            if edge_length > max_edge_length:
+                return True
+    return False
+```
+В данной функции генерируются случайные точки внутри прямоугольной области, охватывающей полигон. Из этих точек остаются только те, которые находятся внутри полигона, после чего к ним добавляются вершины самого полигона. После выполняется триангуляция Делоне для создания начальной сетки. После этого сетка уточняется при помощи функции `refine` в зависимости от критерия уточнения до тех пор, пока количество точек не удвоится относительно начального числа. В качестве критерия для уточнения предлагается использовать функцию `refinement_criteria`, которая для каждого элемента принимает решение о необходимости уточнения данного элемента, основываясь на длине стороны этого элемента. При необходимости уточнения в список точек добавляется центроид текущего элемента.
+
+Пример использования этой функции:
+```python
+    # Coordinates of the vertices of a pentagon (non-standard shape)
+    vertices = np.array([(0, 0), (2, 1), (1, 3), (0.5, 2), (1, 1)])
+
+    initial_num_points = 15
+
+    nodes, elements = create_adaptive_triangular_mesh_in_polygon(vertices, initial_num_points,
+                                                                 refinement_criteria)
+    plot_mesh(nodes, elements, title="Adaptive Triangular Mesh in Polygon")
+
+```
+
+Результаты визуализации:
+![image](https://github.com/user-attachments/assets/bf27cc1d-ee9d-47a2-bb23-d0965ef277d3)
+
