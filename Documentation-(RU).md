@@ -371,3 +371,64 @@ def refinement_criteria(vertices):
 Результаты визуализации:
 ![image](https://github.com/user-attachments/assets/bf27cc1d-ee9d-47a2-bb23-d0965ef277d3)
 
+## Визуализация результатов разбивания области на элементы
+Для визуализации сетки элементов, которая была создана на предыдущем этапе, были созданы 2 функции. Они обе позволяют увидеть, как именно область делится на элементы, при этом первая функция **`(src/fem/mesh/plot_mesh)`** акцентирует внимание на размещении узлов (имеется их нумерация для удобства), в то время как вторая **`(src/fem/mesh/plot_elements)`** позволяет увидеть сами элементы с нумерацией. Сами функции:
+```python
+def plot_mesh(nodes, elements, title="Mesh Visualization"):
+    """
+    Visualizes a mesh and numbers the nodes.
+
+    Parameters:
+    nodes (np.ndarray): Node coordinates.
+    elements (np.ndarray): Grid elements.
+    title (str): Plot title.
+    """
+    plt.figure(figsize=(10, 10))
+    for element in elements:
+        polygon = plt.Polygon(nodes[element], edgecolor='k', facecolor='none')
+        plt.gca().add_patch(polygon)
+
+        # Adding element node numbers
+        for node_index in element:
+            node = nodes[node_index]
+            plt.text(node[0] + 0.01, node[1] + 0.01, str(node_index), fontsize=12,
+                     ha='center', va='center', color='blue',
+                     bbox=dict(facecolor='white', edgecolor='none', pad=1))
+
+    plt.plot(nodes[:, 0], nodes[:, 1], 'ro')  # Узлы
+    plt.title(title)
+    plt.gca().set_aspect('equal', adjustable='box')
+    plt.xlabel('X')
+    plt.ylabel('Y')
+    plt.show()
+
+
+def plot_elements(nodes, elements, title="Element Visualization"):
+    """
+    Visualizes mesh elements by connecting points into elements.
+
+    Parameters:
+    nodes (np.ndarray): Node coordinates.
+    elements (np.ndarray): Grid elements.
+    title (str): Plot title.
+    """
+    plt.figure(figsize=(10, 10))
+
+    for i, element in enumerate(elements):
+        # Uniting points into elements
+        for j in range(len(element)):
+            start_node = nodes[element[j]]
+            end_node = nodes[element[(j + 1) % len(element)]]
+            plt.plot([start_node[0], end_node[0]], [start_node[1], end_node[1]], 'k-')
+
+        # Find the center of the element and add the ordinal number
+        element_center = np.mean(nodes[element], axis=0)
+        plt.text(element_center[0], element_center[1], str(i), color='blue', fontsize=12, ha='center', va='center')
+
+    plt.plot(nodes[:, 0], nodes[:, 1], 'ro')  # Nodes
+    plt.title(title)
+    plt.gca().set_aspect('equal', adjustable='box')
+    plt.xlabel('X')
+    plt.ylabel('Y')
+    plt.show()
+```
