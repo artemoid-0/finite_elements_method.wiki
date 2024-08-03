@@ -482,4 +482,52 @@ def element_conductivity_matrix(k, coords):
 * Извлечь координаты узлов треугольного элемента.
 * Вычислить площадь элемента с использованием детерминанта матрицы, составленной из координат узлов.
 * Создает матрицу $\\mathbf{B}$ которая используется для теплопередачи.
-* Вычислить элементную матрицу проводимости $k_{e}$ с использованием коэффициента теплопроводности $k$ и площади элемента $\\mathbf{B}$.
+* Вычислить элементную матрицу проводимости $k_{e}$ с использованием коэффициента теплопроводности $k$ и площади элемента $\\mathbf{A}$.
+
+Глобальная матрица проводимости ($\\mathbf{K}$) представляет собой матрицу, которая объединяет теплопроводные свойства всех конечных элементов в одну систему, описывающую тепловое поведение всей модели.
+Сборка глобальной матрицы проводимости проводится следующим образом. Начинаем с пустой матрицы размером $\\mathbf{N}x\\mathbf{N}$, где $\\mathbf{N}$ количество узлов в модели. Для каждого конечного элемента вычисляется его элементная матрица проводимости $k_{e}$. Значения из этой матрицы добавляются в соответствующие позиции глобальной матрицы проводимости $\\mathbf{K}$. При этом в процессе сборки используются индексы узлов, чтобы правильно разместить значения из элементной матрицы в глобальной матрице.
+
+Для создания глобальной матрицы проводимости была написана следующая функция **`(src/fem/conductivity/conductivity_matrix/assemble_global_conductivity_matrix)`**:
+```python
+def assemble_global_conductivity_matrix(elements, node_coords, k):
+    """
+    Builds a global conductivity matrix from element matrices.
+
+    Parameters:
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    k (float): Thermal conductivity of the material.
+
+    Returns:
+    np.ndarray: Global conductivity matrix (N x N).
+    """
+    N = len(node_coords)
+    K_global = np.zeros((N, N))
+
+    for element in elements:
+        coords = node_coords[element]
+        ke = element_conductivity_matrix(k, coords)
+
+        for i in range(3):
+            for j in range(3):
+                K_global[element[i], element[j]] += ke[i, j]
+
+    return K_global
+```
+
+Пример использования этой функции:
+```python
+node_coords = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+    elements = [[0, 1, 2], [0, 2, 3]]
+    k = 1.0
+    K_global = assemble_global_conductivity_matrix(elements, node_coords, k)
+    print(K_global)
+```
+
+Результат:
+```Markdown
+[[ 1.  -0.5  0.  -0.5]
+ [-0.5  1.  -0.5  0. ]
+ [ 0.  -0.5  1.  -0.5]
+ [-0.5  0.  -0.5  1. ]]
+```
