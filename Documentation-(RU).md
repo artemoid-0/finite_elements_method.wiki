@@ -605,3 +605,129 @@ Global conductivity matrix with boundary conditions:
 Vector of right-hand sides with boundary conditions:
  [100.   0. 100.   0.   0.   0.  50.   0.  50.]
 ```
+
+## Решение системы уравнений
+Теперь, объединим написанные ранее функции для получения системы уравнений, после чего решим её. Для выполнения этих задач была написана функция **`(src/fem/conductivity/solve_fem/solve_fem_heat_transfer)`**:
+```python
+def solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_temperatures, heat_sources):
+    """
+    Solves a finite element heat transfer problem.
+
+    Parameters:
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    k (float): Thermal conductivity of the material.
+    fixed_nodes (list of int): List of indices of fixed nodes.
+    fixed_temperatures (list of float): List of temperatures for fixed nodes.
+    heat_sources (np.ndarray): Vector of heat flows (N).
+
+    Returns:
+    np.ndarray: Vector of temperatures (N).
+    """
+    K_global = assemble_global_conductivity_matrix(elements, node_coords, k)
+    F = heat_sources.copy()
+
+    # Application of boundary conditions
+    K_global, F = apply_boundary_conditions(K_global, F, fixed_nodes, fixed_temperatures)
+
+    # Solution of a system of equations
+    temperatures = np.linalg.solve(K_global, F)
+    return temperatures
+```
+
+В этой функции выполняется сборка глобальной матрицы проводимости, после чего применяются граничные условия, затем функция решает систему линейных уравнений для нахождения температур в узлах сетки, используя `np.linalg.solve`.
+Пример использования функции:
+```python
+    node_coords = np.array([
+        [0, 0], [1, 0], [2, 0], [3, 0],
+        [0, 1], [1, 1], [2, 1], [3, 1],
+        [0, 2], [1, 2], [2, 2], [3, 2],
+        [0, 3], [1, 3], [2, 3], [3, 3]
+    ])
+
+    elements = [
+        [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6],
+        [4, 5, 9], [4, 9, 8], [5, 6, 10], [5, 10, 9], [6, 7, 11], [6, 11, 10],
+        [8, 9, 13], [8, 13, 12], [9, 10, 14], [9, 14, 13], [10, 11, 15], [10, 15, 14]
+    ]
+
+    k = 1.0
+
+    # Boundary conditions: we record temperatures only at corner nodes and one internal node
+    fixed_nodes = [0, 3, 12, 15]
+    fixed_temperatures = [100.0, 100.0, 0.0, 0.0]
+
+    # Heat sources: setting uniform heat distribution
+    heat_sources = np.zeros(len(node_coords))
+    heat_sources[5] = 75.0  # Example of an internal heat source
+
+    temperatures = solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_temperatures, heat_sources)
+
+    print("Temperatures in nodes:\n", temperatures)
+```
+
+Результат:
+```Markdown
+Temperatures in nodes:
+ [100.          27.01048951  19.01223776 100.          27.01048951
+  44.51486014  24.51923077  15.60314685  19.01223776  24.51923077
+  18.94667832  13.37412587   0.          15.60314685  13.37412587
+   0.        ]
+```
+
+## Визуализация результатов вычислений
+Результирующие значения (в данном случае температуры) были вычислены, теперь осталось лишь изобразить их в удобном виде. Для этого был использован модуль `matplotlib`. Функция, выполняющая отображение результатов в графическом виде **`(src/fem/conductivity/solve_fem/solve_fem_heat_transfer)`**:
+```python
+def visualize_heat_transfer(node_coords, elements, temperatures):
+    """
+    Visualizes the results of a heat transfer problem.
+
+    Parameters:
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    temperatures (np.ndarray): Vector of temperatures (N).
+    """
+    plt.tricontourf(node_coords[:, 0], node_coords[:, 1], np.array(elements), temperatures, levels=14, cmap='coolwarm')
+    plt.colorbar()
+    plt.title("Temperature Distribution")
+    plt.xlabel('X')
+    plt.ylabel('Y')
+    plt.gca().set_aspect('equal', adjustable='box')
+    plt.show()
+```
+
+Пример использования всех вышеупомянутых функций и визуализации результатов:
+```python
+    np.random.seed(0)
+
+    polygon_vertices = np.array([[0, 0], [3, 0], [3, 3], [0, 3]])
+    initial_num_points = 10
+
+    node_coords, elements = create_adaptive_triangular_mesh_in_polygon(polygon_vertices, initial_num_points,
+                                                                       refinement_criteria)
+
+    plot_mesh(node_coords, elements)
+    plot_elements(node_coords, elements)
+
+    # Heat transfer problem parameters
+    k = 1.0
+    fixed_nodes = [0, 1, 2, 3, 12, 13, 14, 15]
+    fixed_temperatures = [100.0, 100.0, 100.0, 100.0, 0.0, 0.0, 0.0, 0.0]
+
+    # Setting heat sources
+    # np.random.seed(42)  # For reproducibility
+    heat_sources = np.random.uniform(-10, 10, len(node_coords))
+
+    # Solution of heat transfer problem
+    temperatures = solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_temperatures, heat_sources)
+
+    print("Temperatures in nodes:\n", temperatures)
+    visualize_heat_transfer(node_coords, elements, temperatures)
+```
+![image](https://github.com/user-attachments/assets/3e7097b4-723e-4994-b9ca-92aedaad4331)
+
+![image](https://github.com/user-attachments/assets/c6e14ba5-abe9-4e19-abb7-de422d951c8e)
+
+![image](https://github.com/user-attachments/assets/8eb32e46-5975-4680-8b60-f4651b002556)
+
+
