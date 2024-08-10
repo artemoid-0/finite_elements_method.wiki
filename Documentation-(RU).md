@@ -1059,3 +1059,11 @@ Time taken (CuPy): 0:07:14.698717
 В связи с вышеуказанными причинами, от использования CuPy в вычислении системы уравнений на соответствующем этапе метода конечных элементов пришлось отказаться.
 
 ## Вычисление с использованием различных алгоритмов, представленных в SciPy
+Для начала напомним себе, какие результаты дала использованная нами функция `numpy.linalg.solve`:
+| Step                                              | Time     |
+|---------------------------------------------------|----------|
+| Mesh creation time                                | < 1s     |
+| Time taken to assemble global conductivity matrix | ~ 1s     |
+| Time taken to apply boundary conditions           | < 1s     |
+| Time taken to solve a system of equations         | ~ 1m 40s |
+| Heat transfer visualization time                  | < 1s     |
