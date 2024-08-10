@@ -68,7 +68,7 @@
 * Графический процессор NVIDIA GeForce 4060 Laptop
 * 32 гигабайта оперативной памяти
 
-# Поэтапная реализация метода конечных элементов
+# Поэтапная реализация метода конечных элементов (для моделирования теплопроводности)
 ## Дискретизация области (разбиение на элементы)
 Для этой задачи были написаны несколько функций для различных целей и задач в численных методах.
 ### Регулярная треугольная сетка в прямоугольной области
@@ -735,6 +735,133 @@ def visualize_heat_transfer(node_coords, elements, temperatures):
 ![image](https://github.com/user-attachments/assets/c6e14ba5-abe9-4e19-abb7-de422d951c8e)
 
 ![image](https://github.com/user-attachments/assets/8eb32e46-5975-4680-8b60-f4651b002556)
+
+# Реализация МКЭ для моделирования деформации
+По аналогии с матрицей теплопроводности и функциями для дальнейшей работы с ней напишем функции для матрицы жесткости. Принцип работы функций при постройке и дальнейшей обработке матриц остается тот-же, с поправкой на использование других физических величин и, соответственно, других формул. Для просмотра всех описанных функций можете перейти в каталог **`src/fem/stifness`**. Здесь же будут представлены лишь прототипы этих функций, указывающие на параметры и возвращаемое значение. Функции для построения матрицы жесткости:
+```python
+def element_stiffness_matrix(E, nu, coords):
+    """
+    Calculates the elemental stiffness matrix for a triangular element.
+
+    Parameters:
+    E (float): Young's modulus of the material.
+    nu (float): Poisson's ratio of the material.
+    coords (np.ndarray): Element node coordinates (3x2).
+
+    Returns:
+    np.ndarray: Elemental stiffness matrix (6x6).
+    """
+
+def assemble_global_stiffness_matrix(elements, node_coords, E, nu):
+    """
+    Builds a global stiffness matrix from element matrices.
+
+    Parameters:
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    E (float): Young's modulus of the material.
+    nu (float): Poisson's ratio of the material.
+
+    Returns:
+    np.ndarray: Global stiffness matrix (2N x 2N).
+    """
+```
+
+Функция применения граничных условий:
+```python
+def apply_boundary_conditions(K, F, fixed_nodes):
+    """
+    Applies boundary conditions to the system of equations.
+
+    Parameters:
+    K (np.ndarray): Global stiffness matrix.
+    F (np.ndarray): Right-hand side vector.
+    fixed_nodes (list of int): List of fixed node indices.
+
+    Returns:
+    np.ndarray, np.ndarray: Modified stiffness matrix and right-hand side vector.
+    """
+```
+
+Функция для решения системы уравнений:
+```python
+def solve_fem(node_coords, elements, E, nu, fixed_nodes, forces):
+    """
+    Solves the problem using the finite element method.
+
+    Parameters:
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    E (float): Young's modulus of the material.
+    nu (float): Poisson's ratio of the material.
+    fixed_nodes (list of int): List of fixed node indices.
+    forces (np.ndarray): External force vector (2N).
+
+    Returns:
+    np.ndarray: Displacement vector (2N).
+    """
+```
+
+Функция визуализации результатов МКЕ:
+```python
+def visualize_results(node_coords, elements, displacements, scale=1.0):
+    """
+    Visualizes the results of the FEM.
+
+    Parameters:
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    displacements (np.ndarray): Displacement vector (2N).
+    scale (float): Scale for displaying deformations.
+    """
+```
+
+Пример использования и результаты:
+```python
+    np.random.seed(0)
+
+    # Example for a rectangular grid
+    node_coords, elements = create_regular_triangular_mesh_in_rectangle(0, 1, 0, 1, 5, 5)
+
+    # Visualization of the original mesh
+    plot_mesh(node_coords, elements, "Rectangular Mesh")
+    plot_elements(node_coords, elements, "Rectangular Mesh Elements")
+
+    # Material parameters
+    E = 210e9  # Young's modulus
+    nu = 0.3  # Poisson's ratio
+
+    # Application of forces and boundary conditions
+    fixed_nodes = [0, 5]
+    forces = np.zeros(2 * len(node_coords))
+    forces[12] = -5e9  # Example of external forces
+
+    # Solving the problem using the finite element method
+    displacements = solve_fem(node_coords, elements, E, nu, fixed_nodes, forces)
+
+    print(displacements)
+
+    # Visualization of results
+    visualize_results(node_coords, elements, displacements, scale=1.0)
+
+```
+
+```Markdown
+[ 0.          0.         -0.00314786  0.01025238 -0.00403162  0.02346919
+ -0.00444455  0.03568136 -0.0045181   0.04769397  0.          0.
+ -0.01883453  0.00957473 -0.0173687   0.02356438 -0.01693511  0.0357227
+ -0.01680388  0.04762042 -0.02515069 -0.0017056  -0.02651077  0.01348473
+ -0.02822867  0.02372945 -0.02838745  0.0356234  -0.02838935  0.04738724
+ -0.03932651 -0.00103209 -0.03952976  0.01290987 -0.03959649  0.02439376
+ -0.03988373  0.03578221 -0.03994737  0.04737507 -0.05223777 -0.000873
+ -0.05207868  0.01262915 -0.05156011  0.02443514 -0.05147906  0.03590454
+ -0.0515221   0.04742157]
+```
+![image](https://github.com/user-attachments/assets/716e73fe-43bf-4326-a9e4-53123fde4e69)
+
+![image](https://github.com/user-attachments/assets/d585189f-3a3d-4f83-9053-467917d1091a)
+
+![image](https://github.com/user-attachments/assets/0484691d-28f6-4b63-bb7a-0f1a522012d8)
 
 
 # Оптимизация
