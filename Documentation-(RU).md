@@ -1079,3 +1079,115 @@ Matrix density: 0.0002441564049594879
 ```
 
 SciPy предлагает следующие функции для решения систем уравнений в условиях разреженных матриц:
+* sp.sparse.linalg.spsolve
+* sp.sparse.lingalg.lsqr
+* sp.sparse.lingalg.cg
+* sp.sparse.lingalg.bicg
+* sp.sparse.lingalg.bicgstab
+* sp.sparse.lingalg.gmres
+* sp.sparse.lingalg.minres
+
+Для тестирования этих методов функция solve_fem_heat_transfer была модифицирована и приобрела следующий вид:
+```python
+def solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_temperatures, heat_sources,
+                            solver_method='solve'):
+    """
+    Solves a finite element heat transfer problem.
+
+    Parameters:
+    node_coords (np.ndarray): Node coordinates (Nx2).
+    elements (list of list of int): List of elements, each specified as a list of node indices.
+    k (float): Thermal conductivity of the material.
+    fixed_nodes (list of int): List of indices of fixed nodes.
+    fixed_temperatures (list of float): List of temperatures for fixed nodes.
+    heat_sources (np.ndarray): Vector of heat flows (N).
+    solver_method (str): Method to solve the system of equations.
+
+    Returns:
+    np.ndarray: Vector of temperatures (N).
+    """
+
+    start_time = datetime.now()
+    K_global = assemble_global_conductivity_matrix(elements, node_coords, k)
+    print('Time taken to assemble global conductivity matrix: ', datetime.now() - start_time)
+
+    F = np.array(heat_sources).flatten()
+
+    start_time = datetime.now()
+    K_global, F = apply_boundary_conditions(K_global, F, fixed_nodes, fixed_temperatures)
+    print('Time taken to apply boundary conditions: ', datetime.now() - start_time)
+
+    density = np.count_nonzero(K_global) / K_global.size
+    print(f"Matrix density: {density}")
+
+    # Solution of a system of equations
+    start_time = datetime.now()
+    if solver_method == 'solve':
+        temperatures = np.linalg.solve(K_global, F)
+    elif solver_method == 'spsolve':
+        temperatures = sp.sparse.linalg.spsolve(K_global, F)
+    elif solver_method == 'lsqr':
+        temperatures, istop, itn, r1norm = sp.sparse.linalg.lsqr(K_global, F)[:4]
+        print(f"Residual norm (r1norm) for LSQR: {r1norm}")
+    elif solver_method == 'cg':
+        temperatures, info = sp.sparse.linalg.cg(K_global, F)
+        if info != 0:
+            print(f"Residual norm for CG: {np.linalg.norm(K_global @ temperatures - F)}")
+    elif solver_method == 'bicg':
+        temperatures, info = sp.sparse.linalg.bicg(K_global, F)
+        if info != 0:
+            print(f"Residual norm for BiCG: {np.linalg.norm(K_global @ temperatures - F)}")
+    elif solver_method == 'bicgstab':
+        temperatures, info = sp.sparse.linalg.bicgstab(K_global, F)
+        if info != 0:
+            print(f"Residual norm for BiCGStab: {np.linalg.norm(K_global @ temperatures - F)}")
+    elif solver_method == 'gmres':
+        temperatures, info = sp.sparse.linalg.gmres(K_global, F)
+        if info != 0:
+            print(f"Residual norm for GMRES: {np.linalg.norm(K_global @ temperatures - F)}")
+    elif solver_method == 'minres':
+        temperatures, info = sp.sparse.linalg.minres(K_global, F)
+        if info != 0:
+            print(f"Residual norm for MINRES: {np.linalg.norm(K_global @ temperatures - F)}")
+    else:
+        raise ValueError(f"Unknown solver method: {solver_method}")
+
+    print('Time taken to solve a system of equations: ', datetime.now() - start_time)
+
+    return temperatures
+```
+
+Испытав различные методы, получены следующие результаты:
+* np.linalg.solve
+* * Прямой метод решения линейных систем на основе LU-разложения, эффективен для плотных матриц. Он подходит для небольших и средних задач, обеспечивая точный результат.
+* * **Время выполнения:** 0:01:50
+* * **Результат:** Корректный. Этот метод предназначен для работы с плотными матрицами, однако он показал себя достаточно эффективным и точным, несмотря на относительно высокое время выполнения.
+* sp.sparse.linalg.spsolve
+* * Специализированный метод для решения разреженных линейных систем на основе LU-разложения. Он использует оптимизированные алгоритмы, чтобы минимизировать время и ресурсы, необходимые для работы с разреженными матрицами.
+* * **Время выполнения:** 0:00:05
+* * **Результат:** Корректный. Это специализированный метод для разреженных матриц, что позволяет ему достигать высокой производительности и точности при решении системы уравнений в рамках МКЭ.
+* sp.sparse.linalg.lsqr
+* * Метод наименьших квадратов (LSQR) решает линейные системы путем минимизации нормы невязки. Он особенно эффективен для плохо обусловленных или разреженных систем.
+* * **Время выполнения:** 0:02:07
+* * **Результат:** Некорректный, слишком большая остаточная норма. Это может быть связано с тем, что метод не подходит для решения данной задачи, или с недостаточным числом итераций.
+* sp.sparse.linalg.minres
+* * Метод минимальных остаточных квадратов (MINRES) используется для решения симметричных линейных систем. Он находит решение путем минимизации нормы невязки, но может быть менее точен для задач, где матрицы плохо обусловлены или сильно разрежены.
+* * **Время выполнения:** 0:00:01
+* * **Результат:** Некорректный. Хотя метод продемонстрировал высокую скорость, полученный результат оказался неверным, что делает его непригодным для решения данной задачи.
+* sp.sparse.linalg.cg
+* * Метод сопряженных градиентов (CG) — это итерационный алгоритм, который эффективно решает большие, разреженные симметричные положительно определенные линейные системы. Однако для некорректно обусловленных систем его эффективность может сильно падать.
+* * **Время выполнения:** 0:27:00
+* * **Результат:** Корректный, но метод показал слишком долгую продолжительность выполнения, что делает его непрактичным для крупных систем уравнений.
+* sp.sparse.linalg.bicg, sp.sparse.linalg.bicgstab, sp.sparse.linalg.gmres
+* * Эти методы являются итерационными и предназначены для решения разреженных несимметричных линейных систем. Они минимизируют невязку и могут быть полезны в различных задачах, но для плохо обусловленных систем их производительность может быть низкой.
+* * **Время выполнения:** Превышено (более часа)
+* * **Результат:** Расчеты были прерваны из-за чрезмерной длительности выполнения. Эти методы не подходят для решения данной задачи в приемлемое время.
+
+# Заключение
+В рамках данного проекта были успешно реализованы задачи теплопроводности и деформации с использованием метода конечных элементов (МКЭ). Основное внимание уделялось построению и решению систем линейных уравнений, возникающих при использовании МКЭ для моделирования физических процессов.
+
+В процессе работы была предпринята попытка использовать библиотеку CuPy для ускорения вычислений за счет задействования GPU. Хотя умножение матриц показало ожидаемое улучшение производительности на больших размерах, решение систем линейных уравнений не продемонстрировало значимого прироста скорости. Это связано с тем, что алгоритм, реализованный в `cupy.linalg.solve`, не позволяет эффективно использовать мощности GPU для задач решения систем уравнений, а накладные расходы на передачу данных между CPU и GPU сводят на нет любые преимущества. В результате, от использования CuPy на данном этапе МКЭ пришлось отказаться.
+
+Для оптимизации решения систем уравнений были протестированы различные методы, предоставляемые библиотекой SciPy. Результаты тестирования показали, что наилучшие результаты как по скорости, так и по точности, были достигнуты с использованием метода `spsolve`, который является специализированным для разреженных матриц. Другие методы либо оказались слишком медленными, либо не смогли достичь необходимой точности, что делает их неприемлемыми для использования в задачах МКЭ.
+
+Таким образом, для решения задач теплопроводности и деформации в рамках МКЭ была выбрана оптимальная стратегия, сочетающая в себе производительность и точность вычислений. В будущем возможно дальнейшее улучшение производительности и точности за счет использования более специализированных методов или алгоритмов, адаптированных к специфике задач МКЭ.
