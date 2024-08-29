@@ -869,9 +869,9 @@ Example usage and results:
 ![image](https://github.com/user-attachments/assets/0484691d-28f6-4b63-bb7a-0f1a522012d8)
 
 
-# Оптимизация
-## Поиск возможных вариантов оптимизации
-Для поиска возможных вариантов оптимизации расчетов при обработке сетки с высокой плотностью узлов каждая функция, принимающая участие в расчетах, была дополнена замерами времени с использованием модуля `datetime` (см. код в репозитории). Код основной функции `main` приобрел следующий вид для теста скорости расчетов:
+# Optimization
+## Identifying Potential Optimization Opportunities
+To identify potential optimization opportunities during the processing of a high-density node mesh, each function involved in the calculations was supplemented with time measurements using the `datetime` module (see the code in the repository). The code of the main function `main` was modified as follows for testing the speed of calculations:
 ```python
 np.random.seed(0)
 
@@ -921,7 +921,7 @@ np.random.seed(0)
     print("Heat transfer visualization time:", datetime.now() - start_time)
 ```
 
-Результаты:
+Results:
 ```Markdown
 Initial number of nodes: 10000
 Total number of nodes: 28579
@@ -936,12 +936,12 @@ Heat transfer visualization time: 0:00:00.570324
 
 ```
 
-Из этого можно сделать вывод, что ожидаемо наиболее затратный процессом оказалось вычисление системы уравнений. Остальные операции, в том числе и процесс создания сетки, оказались сравнительно быстрыми. Поэтому, основное внимание в оптимизации метода конечных элементов (в реализации этого проекта) будет уделяться именно вариантам ускорения решения системы уравнений.
+From this, it can be concluded that, as expected, the most time-consuming process was the computation of the system of equations. Other operations, including the mesh generation process, were relatively fast. Therefore, the primary focus of optimizing the finite element method (in the implementation of this project) will be on finding ways to accelerate the solution of the system of equations.
 
-## Вычисление на GPU с использованием библиотеки `CuPy`
-Один из вариантов ускорения вычислений - проводить их не на центральном процессоре, а задействовать для этого графический процессор. Для математических вычислений с использованием языка python есть библиотека `CuPy`, большинство функций которой написаны в совместимости в библиотекой `NumPy`. Это позволяет легко переносить код, написанный для NumPy, на CuPy. Кроме того, воспользуемся также библиотекой `SciPy`, которая также предоставляет возможность работать с матрицами NumPy, а также имеет свои методы оптимизации для систем уравнений, которые мы рассмотрим позже.
+## GPU Computation Using `CuPy`
+One option for accelerating computations is to perform them on a graphics processor rather than a central processor. For mathematical computations using Python, there is the `CuPy` library, with most of its functions compatible with the `NumPy` library. This allows for easy porting of code written for NumPy to CuPy. Additionally, we'll also use the `SciPy` library, which provides methods for working with NumPy matrices and offers its own optimization methods for solving systems of equations, which we will explore later.
 
-Итак, для сравнения быстродействия функций для вычисления системы уравнений, которые предлагают NumPy и CuPy, были написаны следующие функции (см. каталог **`benchmarking`**):
+To compare the performance of functions for solving systems of equations provided by NumPy and CuPy, the following functions were written (see the **`benchmarking`** directory):
 ```python
 def generate_large_system_numpy(size, seed):
     np.random.seed(seed)
@@ -987,7 +987,7 @@ def test_cupy_solve(size, seed):
     return end_time - start_time
 ```
 
-Результаты замеров для матриц разных размеров были занесены в csv-файл (**`benchmarking/results/performance_test_results`**):
+The timing results for matrices of different sizes were recorded in a CSV file (**`benchmarking/results/performance_test_results.csv`**):
 | Matrix Size | Seed | Library | Time          |
 |-------------|------|---------|---------------|
 | 1000        | 0    | NumPy   | 0:00:00.177788 |
@@ -1019,7 +1019,7 @@ def test_cupy_solve(size, seed):
 | 30000       | 1    | CuPy    | 0:07:04.609663 |
 | 30000       | 1    | SciPy   | 0:03:02.858577 |
 
-Отсюда видно, что использование библиотеки CuPy не дает ожидаемого прироста вычислений. Это удивило меня, и я занялся поиском причины. В частности меня интересовали статьи о сравнении функционала библиотек NumPy и CuPy в контексте матричных расчетов. Я натолкнулся на [эту статью](https://www.unum.cloud/blog/2022-01-26-cupy). Здесь помимо сравнений этих двух библиотек проводились сравнения нижележащих библиотек для NumPy. Результаты, приведенные в статье, свидетельствуют о том, что CuPy всё-же дает ощутимое преимущество в ряде матричных операций, включая умножение и вычисление корреляции Пирсона. Поэтому я решил провести свои тесты для операции умножения матрицы, чтобы убедиться, что все механизмы вычислений на графическом процессоре работают в соответствии ожиданиям. Для этого был создан файл **`numpy_cupy_multiply_test.py`**:
+From this, it is evident that using the CuPy library does not yield the expected computational speedup. This was surprising, so I began investigating the reason. I was particularly interested in articles comparing the functionality of NumPy and CuPy libraries in the context of matrix calculations. I came across [this article](https://www.unum.cloud/blog/2022-01-26-cupy). Here, in addition to comparing these two libraries, comparisons of underlying libraries for NumPy were also made. The results presented in the article indicate that CuPy indeed offers a significant advantage in a number of matrix operations, including multiplication and Pearson correlation computation. Therefore, I decided to conduct my own tests for matrix multiplication to ensure that all mechanisms for GPU-based computations are working as expected. For this, a file **`numpy_cupy_multiply_test.py`** was created:
 ```python
 from datetime import datetime
 
@@ -1045,7 +1045,7 @@ cp.cuda.Stream.null.synchronize()
 print("Time taken (CuPy):", datetime.now() - start)
 ```
 
-Результаты:
+Results:
 ```Markdown
 20000
 Time taken (NumPy): 0:02:07.271161
@@ -1060,11 +1060,11 @@ Time taken (NumPy): 0:07:42.397002
 Time taken (CuPy): 0:07:14.698717
 ```
 
-В результате, умножение матриц размером до 30000 выполнялось ожидаемо быстрее с использованием CuPy и GPU. Но при решении системы уравнений ощутимого прироста скорости расчетов не было ни на одном использованном размере матрицы. Единственный вывод, который я могу сделать из этих тестов - алгоритм, использованный при реализации cupy.linalg.solve не позволяет эффективно использовать высокопроизводительные ядра на GPU, а накладные расходы на передачу данных между CPU и GPU могут свести на нет преимущества использования GPU. Этого можно было ожидать, ведь решение систем уравнений включает более сложные операции, чем простое умножение матриц. Такие операции могут не всегда эффективно распараллеливаться на GPU.
-В связи с вышеуказанными причинами, от использования CuPy в вычислении системы уравнений на соответствующем этапе метода конечных элементов пришлось отказаться.
+As a result, matrix multiplication of sizes up to 30,000 was predictably faster using CuPy and GPU. However, when solving the system of equations, there was no significant speed improvement at any matrix size tested. The only conclusion I can draw from these tests is that the algorithm used in `cupy.linalg.solve` does not allow for efficient utilization of high-performance GPU cores, and the overhead of data transfer between CPU and GPU can nullify the advantages of using the GPU. This could have been expected, as solving systems of equations involves more complex operations than simple matrix multiplication. Such operations may not always parallelize efficiently on a GPU.
+For the reasons stated above, it was decided to forgo using CuPy in the computation of the system of equations at the corresponding stage of the finite element method.
 
-## Вычисление с использованием различных алгоритмов, представленных в SciPy
-Для начала напомним себе, какие результаты дала использованная нами функция `numpy.linalg.solve`:
+## Computation Using Various Algorithms Provided by SciPy
+First, let's recall the results given by the `numpy.linalg.solve` function we used:
 | Step                                              | Time     |
 |---------------------------------------------------|----------|
 | Mesh creation time                                | < 1s     |
@@ -1073,17 +1073,17 @@ Time taken (CuPy): 0:07:14.698717
 | Time taken to solve a system of equations         | ~ 1m 40s |
 | Heat transfer visualization time                  | < 1s     |
 
-Для тестирования был выбран ряд функций для вычисления систем уравнений. Все эти функции приспособлены для вычислений в условиях разреженных матриц. Разреженной называется матрица, в которой большая часть элементов (к примеру, больше 90%) является 0. Ввиду особенностей МКЭ матрицы в нем являются разреженными. Это связано с тем, что в каждой строке матрицы хранятся взаимодействия со всеми другими узлами сетки. Следовательно, большинство узлов взаимодействуют только с небольшим числом других узлов, что приводит к тому, что большинство элементов глобальной матрицы являются нулями. Для проверки этого воспользуемся следующим кодом и использованной ранее матрице:
+A number of functions for solving systems of equations were selected for testing. All these functions are adapted for computations involving sparse matrices. A sparse matrix is one in which most elements (e.g., more than 90%) are zero. Due to the characteristics of the finite element method, matrices in FEM are sparse. This is because each row of the matrix stores interactions with all other nodes in the mesh. As a result, most nodes interact with only a small number of other nodes, leading to the majority of elements in the global matrix being zeros. To verify this, we use the following code and the previously used matrix:
 ```python
     density = np.count_nonzero(K_global) / K_global.size
     print(f"Matrix density: {density}")
 ```
-Результат:
+Result:
 ```Markdown
 Matrix density: 0.0002441564049594879
 ```
 
-SciPy предлагает следующие функции для решения систем уравнений в условиях разреженных матриц:
+SciPy offers the following functions for solving systems of equations with sparse matrices:
 * sp.sparse.linalg.spsolve
 * sp.sparse.lingalg.lsqr
 * sp.sparse.lingalg.cg
@@ -1092,7 +1092,7 @@ SciPy предлагает следующие функции для решени
 * sp.sparse.lingalg.gmres
 * sp.sparse.lingalg.minres
 
-Для тестирования этих методов функция solve_fem_heat_transfer была модифицирована и приобрела следующий вид:
+To test these methods, the `solve_fem_heat_transfer` function was modified and now has the following form:
 ```python
 def solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_temperatures, heat_sources,
                             solver_method='solve'):
@@ -1162,37 +1162,37 @@ def solve_fem_heat_transfer(node_coords, elements, k, fixed_nodes, fixed_tempera
     return temperatures
 ```
 
-Испытав различные методы, получены следующие результаты:
-* np.linalg.solve
-* * Прямой метод решения линейных систем на основе LU-разложения, эффективен для плотных матриц. Он подходит для небольших и средних задач, обеспечивая точный результат.
-* * **Время выполнения:** 0:01:50
-* * **Результат:** Корректный. Этот метод предназначен для работы с плотными матрицами, однако он показал себя достаточно эффективным и точным, несмотря на относительно высокое время выполнения.
-* sp.sparse.linalg.spsolve
-* * Специализированный метод для решения разреженных линейных систем на основе LU-разложения. Он использует оптимизированные алгоритмы, чтобы минимизировать время и ресурсы, необходимые для работы с разреженными матрицами.
-* * **Время выполнения:** 0:00:05
-* * **Результат:** Корректный. Это специализированный метод для разреженных матриц, что позволяет ему достигать высокой производительности и точности при решении системы уравнений в рамках МКЭ.
-* sp.sparse.linalg.lsqr
-* * Метод наименьших квадратов (LSQR) решает линейные системы путем минимизации нормы невязки. Он особенно эффективен для плохо обусловленных или разреженных систем.
-* * **Время выполнения:** 0:02:07
-* * **Результат:** Некорректный, слишком большая остаточная норма. Это может быть связано с тем, что метод не подходит для решения данной задачи, или с недостаточным числом итераций.
-* sp.sparse.linalg.minres
-* * Метод минимальных остаточных квадратов (MINRES) используется для решения симметричных линейных систем. Он находит решение путем минимизации нормы невязки, но может быть менее точен для задач, где матрицы плохо обусловлены или сильно разрежены.
-* * **Время выполнения:** 0:00:01
-* * **Результат:** Некорректный. Хотя метод продемонстрировал высокую скорость, полученный результат оказался неверным, что делает его непригодным для решения данной задачи.
-* sp.sparse.linalg.cg
-* * Метод сопряженных градиентов (CG) — это итерационный алгоритм, который эффективно решает большие, разреженные симметричные положительно определенные линейные системы. Однако для некорректно обусловленных систем его эффективность может сильно падать.
-* * **Время выполнения:** 0:27:00
-* * **Результат:** Корректный, но метод показал слишком долгую продолжительность выполнения, что делает его непрактичным для крупных систем уравнений.
-* sp.sparse.linalg.bicg, sp.sparse.linalg.bicgstab, sp.sparse.linalg.gmres
-* * Эти методы являются итерационными и предназначены для решения разреженных несимметричных линейных систем. Они минимизируют невязку и могут быть полезны в различных задачах, но для плохо обусловленных систем их производительность может быть низкой.
-* * **Время выполнения:** Превышено (более часа)
-* * **Результат:** Расчеты были прерваны из-за чрезмерной длительности выполнения. Эти методы не подходят для решения данной задачи в приемлемое время.
+After testing various methods, the following results were obtained:
+* `np.linalg.solve`
+* * A direct method for solving linear systems based on LU decomposition, effective for dense matrices. It is suitable for small and medium tasks, providing accurate results.
+* * **Execution time:** 0:01:50
+* * **Result:** Correct. This method is intended for use with dense matrices; however, it proved to be quite effective and accurate despite the relatively high execution time.
+* `sp.sparse.linalg.spsolve`
+* * A specialized method for solving sparse linear systems based on LU decomposition. It uses optimized algorithms to minimize the time and resources required for working with sparse matrices.
+* * **Execution time:** 0:00:05
+* * **Result:** Correct. This is a specialized method for sparse matrices, allowing it to achieve high performance and accuracy when solving the system of equations within the FEM framework.
+* `sp.sparse.linalg.lsqr`
+* * The Least Squares method (LSQR) solves linear systems by minimizing the residual norm. It is particularly effective for ill-conditioned or sparse systems.
+* * **Execution time:** 0:02:07
+* * **Result:** Incorrect, too large residual norm. This may be due to the method being unsuitable for this task or an insufficient number of iterations.
+* `sp.sparse.linalg.minres`
+* * The Minimum Residual Squares method (MINRES) is used for solving symmetric linear systems. It finds a solution by minimizing the residual norm but may be less accurate for poorly conditioned or highly sparse matrices.
+* * **Execution time:** 0:00:01
+* * **Result:** Incorrect. Although the method demonstrated high speed, the result was incorrect, making it unsuitable for solving this problem.
+* `sp.sparse.linalg.cg`
+* * The Conjugate Gradient method (CG) is an iterative algorithm that effectively solves large, sparse symmetric positive definite linear systems. However, for poorly conditioned systems, its efficiency can drop significantly.
+* * **Execution time:** 0:27:00
+* * **Result:** Correct, but the method showed an excessively long execution time, making it impractical for large systems of equations.
+* `sp.sparse.linalg.bicg`, `sp.sparse.linalg.bicgstab`, `sp.sparse.linalg.gmres`
+* * These methods are iterative and designed for solving sparse nonsymmetric linear systems. They minimize the residual and can be useful in various tasks, but for poorly conditioned systems, their performance may be low.
+* * **Execution time:** Exceeded (more than an hour)
+* * **Result:** Calculations were terminated due to excessive execution time. These methods are not suitable for solving this problem in a reasonable time frame.
 
-# Заключение
-В рамках данного проекта были успешно реализованы задачи теплопроводности и деформации с использованием метода конечных элементов (МКЭ). Основное внимание уделялось построению и решению систем линейных уравнений, возникающих при использовании МКЭ для моделирования физических процессов.
+# Conclusion
+In this project, heat conduction and deformation problems were successfully implemented using the finite element method (FEM). The main focus was on constructing and solving the systems of linear equations that arise when using FEM to model physical processes.
 
-В процессе работы была предпринята попытка использовать библиотеку CuPy для ускорения вычислений за счет задействования GPU. Хотя умножение матриц показало ожидаемое улучшение производительности на больших размерах, решение систем линейных уравнений не продемонстрировало значимого прироста скорости. Это связано с тем, что алгоритм, реализованный в `cupy.linalg.solve`, не позволяет эффективно использовать мощности GPU для задач решения систем уравнений, а накладные расходы на передачу данных между CPU и GPU сводят на нет любые преимущества. В результате, от использования CuPy на данном этапе МКЭ пришлось отказаться.
+An attempt was made to use the CuPy library to accelerate computations by utilizing the GPU. Although matrix multiplication showed the expected performance improvement on larger sizes, solving linear systems did not demonstrate a significant speedup. This is because the algorithm implemented in `cupy.linalg.solve` does not allow efficient use of the GPU's power for solving systems of equations, and the overhead of data transfer between the CPU and GPU negates any advantages. As a result, CuPy was abandoned at this stage of FEM.
 
-Для оптимизации решения систем уравнений были протестированы различные методы, предоставляемые библиотекой SciPy. Результаты тестирования показали, что наилучшие результаты как по скорости, так и по точности, были достигнуты с использованием метода `spsolve`, который является специализированным для разреженных матриц. Другие методы либо оказались слишком медленными, либо не смогли достичь необходимой точности, что делает их неприемлемыми для использования в задачах МКЭ.
+To optimize the solution of systems of equations, various methods provided by the SciPy library were tested. The test results showed that the best results in terms of both speed and accuracy were achieved using the `spsolve` method, which is specialized for sparse matrices. Other methods were either too slow or failed to achieve the necessary accuracy, making them unsuitable for use in FEM tasks.
 
-Таким образом, для решения задач теплопроводности и деформации в рамках МКЭ была выбрана оптимальная стратегия, сочетающая в себе производительность и точность вычислений. В будущем возможно дальнейшее улучшение производительности и точности за счет использования более специализированных методов или алгоритмов, адаптированных к специфике задач МКЭ.
+Thus, an optimal strategy combining performance and accuracy was chosen for solving heat conduction and deformation problems within FEM. In the future, further improvements in performance and accuracy may be possible by using more specialized methods or algorithms adapted to the specifics of FEM tasks.
